@@ -1,0 +1,6 @@
+{
+  "name": "GALEYR Cargo & Travel ERP",
+  "description": "Complete multi-branch Cargo Management, Ticketing, Warehouse, Pricing, and Financial ERP System for GALEYR TOURS TRAVEL AND CARGO AGENCY.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

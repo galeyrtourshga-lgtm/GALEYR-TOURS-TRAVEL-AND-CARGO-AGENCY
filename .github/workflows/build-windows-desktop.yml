@@ -1,0 +1,105 @@
+name: Build Windows Desktop Installer (GALEYR-DESKTOP-SETUP.exe)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'electron/**'
+      - 'src/**'
+      - 'public/**'
+      - 'build/**'
+      - 'index.html'
+      - 'package.json'
+      - 'firebase-applet-config.json'
+      - 'vite.desktop.config.ts'
+      - 'tsconfig.electron.json'
+      - 'electron-builder.json'
+      - '.github/workflows/build-windows-desktop.yml'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install project dependencies
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Install Electron 36+ and electron-builder
+        shell: bash
+        run: npm install --no-save electron@^36.0.0 electron-builder@^26.0.0
+
+      - name: Run unit tests for sync engine & SQLite store
+        shell: bash
+        run: npx tsx --test src/utils/syncLogic.test.ts electron/syncDatabase.test.ts
+
+      - name: Build desktop renderer and Electron main/preload processes
+        shell: bash
+        run: npm run desktop:build
+
+      - name: Verify compiled Electron SQLite runtime inside Windows Electron binary
+        shell: bash
+        run: |
+          node -e "const { execFileSync } = require('node:child_process'); const exe = require('electron'); const code = \"const { GaleyrSqliteStore } = require('./dist-electron/syncDatabase.js'); const s = new GaleyrSqliteStore(':memory:'); s.upsertSnapshot(new Date().toISOString(), { customer: [{ id: 1, fullName: 'Smoke Test', version: 1 }] }); const summary = s.getSummary(); s.close(); if (summary.cachedRecordCount !== 1) process.exit(1); console.log('WINDOWS_ELECTRON_SQLITE_OK', JSON.stringify({ node: process.versions.node, ...summary }));\"; console.log(execFileSync(exe, ['-e', code], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8' }));"
+
+      - name: Verify required build artifacts before packaging
+        shell: bash
+        run: |
+          test -f dist-desktop/index.html
+          test -f dist-desktop/galeyr-logo.png
+          test -f dist-electron/main.js
+          test -f dist-electron/preload.js
+          test -f dist-electron/syncDatabase.js
+          test -f dist-electron/package.json
+          test -f build/icon.ico
+          echo "ALL_DESKTOP_INPUTS_VERIFIED"
+
+      - name: Package GALEYR-DESKTOP-SETUP.exe (NSIS x64)
+        shell: bash
+        run: npx electron-builder --win --x64 --config electron-builder.json --publish never
+
+      - name: Verify generated GALEYR-DESKTOP-SETUP.exe binary & checksum
+        shell: bash
+        run: |
+          EXE="release-desktop/GALEYR-DESKTOP-SETUP.exe"
+          test -f "$EXE"
+          SIZE=$(wc -c < "$EXE")
+          echo "Installer path: $EXE"
+          echo "Installer size: $SIZE bytes"
+          if [ "$SIZE" -lt 30000000 ]; then
+            echo "ERROR: Installer file is unexpectedly small ($SIZE bytes)."
+            exit 1
+          fi
+          MAGIC=$(node -e "const fs=require('fs');const b=Buffer.alloc(2);const fd=fs.openSync('$EXE','r');fs.readSync(fd,b,0,2,0);fs.closeSync(fd);console.log(b.toString('ascii'));")
+          echo "PE header magic: $MAGIC"
+          if [ "$MAGIC" != "MZ" ]; then
+            echo "ERROR: Generated file is not a valid Windows PE executable."
+            exit 1
+          fi
+          sha256sum "$EXE"
+
+      - name: Upload Windows Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GALEYR-DESKTOP-SETUP-Windows-x64
+          path: |
+            release-desktop/GALEYR-DESKTOP-SETUP.exe
+            release-desktop/GALEYR-DESKTOP-SETUP.exe.blockmap
+          if-no-files-found: error
+          retention-days: 30

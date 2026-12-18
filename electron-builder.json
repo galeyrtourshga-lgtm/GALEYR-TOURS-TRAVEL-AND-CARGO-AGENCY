@@ -1,0 +1,61 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.galeyr.cargo.erp",
+  "productName": "GALEYR Cargo & Travel ERP",
+  "copyright": "Copyright © 2026 GALEYR Tours Travel & Cargo Agency",
+  "npmRebuild": false,
+  "directories": {
+    "output": "release-desktop",
+    "buildResources": "build"
+  },
+  "files": [
+    "dist-desktop/**/*",
+    "dist-electron/**/*",
+    "build/icon.ico",
+    "build/icon.png",
+    "package.json",
+    "!dist-electron/**/*.test.js",
+    "!node_modules/**/*"
+  ],
+  "extraResources": [
+    {
+      "from": "build/icon.ico",
+      "to": "icon.ico"
+    }
+  ],
+  "extraMetadata": {
+    "version": "1.0.0",
+    "main": "dist-electron/main.js",
+    "name": "galeyr-cargo-desktop",
+    "productName": "GALEYR Cargo & Travel ERP",
+    "description": "Standalone Windows Desktop Software for GALEYR Tours Travel & Cargo Agency with local SQLite offline caching and real-time online synchronization."
+  },
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "build/icon.ico",
+    "publisherName": "GALEYR Tours Travel & Cargo Agency",
+    "artifactName": "GALEYR-DESKTOP-SETUP.exe"
+  },
+  "nsis": {
+    "artifactName": "GALEYR-DESKTOP-SETUP.exe",
+    "oneClick": false,
+    "perMachine": false,
+    "allowElevation": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "GALEYR Cargo ERP",
+    "uninstallDisplayName": "GALEYR Cargo & Travel ERP",
+    "installerIcon": "build/icon.ico",
+    "uninstallerIcon": "build/icon.ico",
+    "installerHeaderIcon": "build/icon.ico",
+    "deleteAppDataOnUninstall": false,
+    "runAfterFinish": true
+  },
+  "asar": true
+}
